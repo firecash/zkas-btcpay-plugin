@@ -1,0 +1,63 @@
+@using System.Globalization
+@using BTCPayServer.Plugins.Zkas.Payments
+@using BTCPayServer.Services
+@using BTCPayServer.Services.Invoices
+@using BTCPayServer.Payments
+@inject DisplayFormatter DisplayFormatter
+@inject TransactionLinkProviders TransactionLinkProviders
+@inject PaymentMethodHandlerDictionary Handlers
+@model BTCPayServer.Models.InvoicingModels.InvoiceDetailsModel
+
+@{
+    var payments = Model.Payments
+        .Select(payment =>
+        {
+            if (!Handlers.TryGetValue(payment.PaymentMethodId, out var h) || h is not ZkasPaymentMethodHandler handler)
+                return null;
+            var data = handler.ParsePaymentDetails(payment.Details);
+            return new
+            {
+                payment.Destination,
+                data.TransactionId,
+                Link = TransactionLinkProviders.GetTransactionLink(payment.PaymentMethodId, payment.Id),
+                Depth = $"{Math.Min(data.Confirmations, data.RequiredDepth)} / {data.RequiredDepth}",
+                payment.Status,
+                Amount = payment.Value.ToString(CultureInfo.InvariantCulture),
+                payment.Currency,
+            };
+        })
+        .Where(p => p is not null)
+        .ToList();
+}
+
+@if (payments.Any())
+{
+    <section>
+        <h5>ZKAS Payments</h5>
+        <table class="table table-hover">
+            <thead>
+            <tr>
+                <th class="w-175px">Destination</th>
+                <th class="text-nowrap">Transaction</th>
+                <th class="text-end">Depth</th>
+                <th class="text-end">Status</th>
+                <th class="w-150px text-end">Paid</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var payment in payments)
+            {
+                <tr>
+                    <td><vc:truncate-center text="@payment!.Destination" classes="truncate-center-id" /></td>
+                    <td><vc:truncate-center text="@payment.TransactionId" link="@payment.Link" classes="truncate-center-id" /></td>
+                    <td class="text-end">@payment.Depth</td>
+                    <td class="text-end">@payment.Status</td>
+                    <td class="payment-value text-end text-nowrap">
+                        <span data-sensitive class="text-success">@DisplayFormatter.Currency(payment.Amount, payment.Currency)</span>
+                    </td>
+                </tr>
+            }
+            </tbody>
+        </table>
+    </section>
+}

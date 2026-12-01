@@ -1,0 +1,82 @@
+@using BTCPayServer.Abstractions.Models
+@using BTCPayServer.Plugins.Zkas.Controllers
+@model ZkasSettingsViewModel
+
+@{
+    ViewData.SetLayoutModel(new LayoutModel("ZKAS", StringLocalizer["ZKas Settings"]));
+    Layout = "_Layout";
+}
+
+<partial name="_StatusMessage" />
+
+<div class="row">
+    <div class="col-xl-8 col-xxl-constrain">
+        <h2 class="mb-4">ZKas</h2>
+        <p>
+            Payments are watched by your own ZKas payment gateway (<code>zkas-gateway</code>), which holds the
+            store's viewing key and gives every invoice its own shielded address. BTCPay Server never sees a
+            key that can spend.
+        </p>
+
+        @if (!ViewContext.ModelState.IsValid)
+        {
+            <div asp-validation-summary="All" class="text-danger"></div>
+        }
+
+        @if (Model.GatewayNetwork is not null || Model.GatewayError is not null)
+        {
+            <div class="card mb-4">
+                <ul class="list-group list-group-flush">
+                    @if (Model.GatewayNetwork is not null)
+                    {
+                        <li class="list-group-item">Gateway network: <strong>@Model.GatewayNetwork</strong></li>
+                        <li class="list-group-item">Wallet synced: @(Model.WalletSynced == true ? "yes" : "no")</li>
+                        <li class="list-group-item">Chain tip (DAA): @Model.TipDaaScore</li>
+                        <li class="list-group-item">Last chain reading: @(Model.ChainAgeSeconds is { } age ? $"{age} s ago" : "never")</li>
+                    }
+                    @if (Model.GatewayError is not null)
+                    {
+                        <li class="list-group-item text-danger">Gateway: @Model.GatewayError</li>
+                    }
+                </ul>
+            </div>
+        }
+
+        <form method="post" asp-action="GetStoreZkasPaymentMethod" asp-route-storeId="@Context.GetRouteValue("storeId")">
+            <div class="form-group d-flex align-items-center">
+                <input asp-for="Enabled" type="checkbox" class="btcpay-toggle me-3" />
+                <label class="form-check-label" asp-for="Enabled">Accept ZKAS</label>
+            </div>
+            <div class="form-group">
+                <label asp-for="GatewayUrl" class="form-label"></label>
+                <input asp-for="GatewayUrl" class="form-control" placeholder="http://127.0.0.1:8510" required />
+                <span asp-validation-for="GatewayUrl" class="text-danger"></span>
+            </div>
+            <div class="form-group">
+                <label asp-for="ApiKey" class="form-label"></label>
+                <input asp-for="ApiKey" type="password" class="form-control" autocomplete="off"
+                       placeholder="@(Model.HasApiKey ? "Stored — leave blank to keep it" : "ZKAS_GATEWAY_API_KEY")" />
+                <span asp-validation-for="ApiKey" class="text-danger"></span>
+            </div>
+            <div class="form-group d-flex align-items-center">
+                <input asp-for="UseCustomDepth" type="checkbox" class="btcpay-toggle me-3" />
+                <label class="form-check-label" asp-for="UseCustomDepth"></label>
+            </div>
+            <div class="form-group">
+                <label asp-for="CustomDepth" class="form-label"></label>
+                <input asp-for="CustomDepth" type="number" min="1" max="100000" class="form-control w-auto" />
+                <span asp-validation-for="CustomDepth" class="text-danger"></span>
+                <div class="form-text">
+                    Without a custom depth the store's speed policy decides: high 10, medium 60, low-medium 300, low 600.
+                    ZKas makes about one block a second.
+                </div>
+            </div>
+            <button name="command" value="save" type="submit" class="btn btn-primary" id="SaveButton">Save</button>
+            <button name="command" value="test" type="submit" class="btn btn-secondary ms-2">Test connection</button>
+        </form>
+    </div>
+</div>
+
+@section PageFootContent {
+    @await Html.PartialAsync("_ValidationScriptsPartial")
+}

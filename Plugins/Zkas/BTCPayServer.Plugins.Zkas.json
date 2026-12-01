@@ -1,0 +1,17 @@
+{
+  "Identifier": "BTCPayServer.Plugins.Zkas",
+  "Name": "ZKas",
+  "Version": "0.1.0",
+  "Description": "Accept shielded ZKAS payments through a self-hosted ZKas payment gateway.",
+  "SystemPlugin": false,
+  "Dependencies": [
+    {
+      "Identifier": "BTCPayServer",
+      "Condition": ">=2.4.7"
+    }
+  ],
+  "Documentation": null,
+  "Source": null,
+  "Author": "ZKas developers",
+  "AuthorLink": "https://zkas.info"
+}

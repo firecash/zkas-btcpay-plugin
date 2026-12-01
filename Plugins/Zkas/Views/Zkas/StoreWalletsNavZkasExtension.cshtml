@@ -1,0 +1,27 @@
+@using BTCPayServer.Abstractions.Contracts
+@using BTCPayServer.Payments
+@using BTCPayServer.Plugins.Zkas.Controllers
+@inject SignInManager<ApplicationUser> SignInManager
+@inject IScopeProvider ScopeProvider
+@{
+    var storeId = ScopeProvider.GetCurrentStoreId();
+    var isActive = !string.IsNullOrEmpty(storeId) &&
+                   ViewContext.RouteData.Values.TryGetValue("Controller", out var controller) && controller is not null &&
+                   nameof(UIZkasStoreController).StartsWith(controller.ToString() ?? string.Empty, StringComparison.InvariantCultureIgnoreCase);
+}
+@if (SignInManager.IsSignedIn(User) && User.IsInRole(Roles.ServerAdmin) && !string.IsNullOrEmpty(storeId))
+{
+    var store = Context.GetStoreData();
+    var enabled = store is not null &&
+                  store.GetPaymentMethodConfigs().ContainsKey(PaymentTypes.CHAIN.GetPaymentMethodId("ZKAS")) &&
+                  !store.GetStoreBlob().GetExcludedPaymentMethods().Match(PaymentTypes.CHAIN.GetPaymentMethodId("ZKAS"));
+    <li class="nav-item">
+        <a class="nav-link @(isActive ? "active" : "")"
+           asp-route-storeId="@storeId"
+           asp-action="GetStoreZkasPaymentMethod"
+           asp-controller="UIZkasStore">
+            <span class="me-2 btcpay-status btcpay-status--@(enabled ? "enabled" : "pending")"></span>
+            <span>ZKas</span>
+        </a>
+    </li>
+}

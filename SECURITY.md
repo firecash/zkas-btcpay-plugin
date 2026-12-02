@@ -21,6 +21,9 @@ about, and, with the API key, create gateway invoices.
 | A gateway bug or a wrong gateway hands out a bad address | Every address is checked before display: shielded version, 43-byte payload, checksum, network prefix allowed for this BTCPay network (mainnet BTCPay accepts only `zkas:`) | `ZkasAddress`, `ConfigurePrompt` |
 | A gateway answer for a different order, amount or depth | Refused; ZKAS is not offered on that invoice | `ConfigurePrompt` |
 | Payments of one order credited to another | Payments are read only from gateway invoices whose order id is the BTCPay invoice id | `ZkasReconciler` |
+| The gateway (or anything in between) redirects BTCPay elsewhere | Redirects are never followed; answers over 16 MB are refused | `ZkasPlugin` HTTP client |
+| The API key sent in the clear | `http` only for loopback, private or link-local addresses and single-label names; `https` otherwise | `ZkasConfigValidator` |
+| The gateway restarts without its state and re-issues old addresses | It refuses to start when the watched wallet has already been paid; BTCPay would also refuse an address already tracked by another invoice | gateway `main`, BTCPay `CheckPaymentMethodConflicts` |
 | Precision loss on amounts | Amounts travel as decimal strings in sompi; scores must be JSON integers; anything else is an error, never a default (a missing DAA score must not read as 0, which would look infinitely deep) | `ZkasGatewayClient` |
 | Settling on a stale or partial view (gateway down, wallet rescanning) | Settle only on a reading that is synced and at most 60 s old by the gateway's own clock | `ZkasChainView.IsFresh` |
 | A shallow payment reorged out or double-spent | The gateway withdraws payments the chain no longer shows while they are shallower than the invoice's required depth; BTCPay marks them unaccounted, and the invoice re-opens | gateway `retract_absent_shallow`, `ZkasReconciler` |

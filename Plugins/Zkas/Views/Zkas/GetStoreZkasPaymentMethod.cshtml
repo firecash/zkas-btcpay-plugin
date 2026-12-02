@@ -51,6 +51,10 @@
                 <label asp-for="GatewayUrl" class="form-label"></label>
                 <input asp-for="GatewayUrl" class="form-control" placeholder="http://127.0.0.1:8510" required />
                 <span asp-validation-for="GatewayUrl" class="text-danger"></span>
+                <div class="form-text">
+                    Plain http is accepted only for this machine or a private network (the API key would otherwise
+                    cross the internet unencrypted); use https for anything else.
+                </div>
             </div>
             <div class="form-group">
                 <label asp-for="ApiKey" class="form-label"></label>

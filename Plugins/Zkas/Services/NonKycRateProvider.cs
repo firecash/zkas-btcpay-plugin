@@ -12,15 +12,17 @@ namespace BTCPayServer.Plugins.Zkas.Services;
 
 /// <summary>
 /// ZKAS/USDT and BTC/USDT best bid and ask from NonKYC's public ticker, so BTCPay can price ZKAS:
-/// `ZKAS_BTC = nonkyc(ZKAS_USDT) / nonkyc(BTC_USDT)`, then BTC to the store currency as usual.
+/// `ZKAS_BTC = zkasnonkyc(ZKAS_USDT) / zkasnonkyc(BTC_USDT)`, then BTC to the store currency as usual.
 /// </summary>
 public class NonKycRateProvider(IHttpClientFactory httpClientFactory) : IRateProvider
 {
-    public const string Id = "nonkyc";
+    // Not plain "nonkyc": BTCPay adds providers with Dictionary.Add, so if BTCPay ever ships its own
+    // "nonkyc" a same-named plugin provider would stop BTCPay from starting.
+    public const string Id = "zkasnonkyc";
     const string TickerUrl = "https://api.nonkyc.io/api/v2/ticker/";
     static readonly string[] Pairs = ["ZKAS_USDT", "BTC_USDT"];
 
-    public RateSourceInfo RateSourceInfo => new(Id, "NonKYC", TickerUrl + "ZKAS_USDT");
+    public RateSourceInfo RateSourceInfo => new(Id, "NonKYC (ZKas plugin)", TickerUrl + "ZKAS_USDT");
 
     public async Task<PairRate[]> GetRatesAsync(CancellationToken cancellationToken)
     {

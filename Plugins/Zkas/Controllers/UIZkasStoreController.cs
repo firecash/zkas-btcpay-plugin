@@ -51,22 +51,23 @@ public class UIZkasStoreController(
     {
         var store = StoreData;
         var previous = Current(store);
-        var config = new ZkasPaymentMethodConfig
+        // The same rules as the Greenfield API (`ZkasPaymentMethodHandler.ValidatePaymentMethodConfig`).
+        var result = ZkasConfigValidator.Validate(new ZkasPaymentMethodConfig
         {
-            GatewayUrl = vm.GatewayUrl?.Trim() ?? "",
-            // Left blank, the stored key stays, but only for the same gateway: a key is never
-            // sent to a different address than the one it was entered for.
-            ApiKey = string.IsNullOrWhiteSpace(vm.ApiKey) && previous?.GatewayUrl == vm.GatewayUrl?.Trim().TrimEnd('/')
-                ? previous?.ApiKey ?? ""
-                : vm.ApiKey?.Trim() ?? "",
+            GatewayUrl = vm.GatewayUrl ?? "",
+            ApiKey = vm.ApiKey ?? "",
             SettlementDepth = vm.UseCustomDepth ? vm.CustomDepth : null,
-        };
-        if (!ZkasGatewayClientFactory.TryParseGatewayUrl(config.GatewayUrl, out var uri, out var urlError))
-            ModelState.AddModelError(nameof(vm.GatewayUrl), urlError);
-        else
-            config.GatewayUrl = uri.AbsoluteUri.TrimEnd('/');
-        if (string.IsNullOrWhiteSpace(config.ApiKey))
-            ModelState.AddModelError(nameof(vm.ApiKey), "The gateway API key is required");
+        }, previous);
+        var config = result.Config;
+        foreach (var (field, error) in result.Errors)
+        {
+            var key = field switch
+            {
+                nameof(ZkasPaymentMethodConfig.SettlementDepth) => nameof(vm.CustomDepth),
+                _ => field,
+            };
+            ModelState.AddModelError(key, error);
+        }
         if (vm.UseCustomDepth && vm.CustomDepth is null)
             ModelState.AddModelError(nameof(vm.CustomDepth), "Set the depth, or use the store's speed policy");
 

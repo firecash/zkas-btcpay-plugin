@@ -104,26 +104,14 @@ public class ZkasPaymentMethodHandler(ZkasNetwork network, ZkasGatewayClientFact
             return;
         }
         var previous = validationContext.PreviousConfig?.ToObject<ZkasPaymentMethodConfig>(Serializer);
-        // An empty key keeps the one already stored, so the key never has to be shown again.
-        if (string.IsNullOrWhiteSpace(config.ApiKey) && previous is not null && config.GatewayUrl == previous.GatewayUrl)
-            config.ApiKey = previous.ApiKey;
-
-        if (!ZkasGatewayClientFactory.TryParseGatewayUrl(config.GatewayUrl, out var uri, out var urlError))
-            validationContext.ModelState.AddModelError(nameof(ZkasPaymentMethodConfig.GatewayUrl), urlError);
-        else
-            config.GatewayUrl = uri.AbsoluteUri.TrimEnd('/');
-        if (string.IsNullOrWhiteSpace(config.ApiKey))
-            validationContext.ModelState.AddModelError(nameof(ZkasPaymentMethodConfig.ApiKey), "The gateway API key is required");
-        else
-            config.ApiKey = config.ApiKey.Trim();
-        if (config.SettlementDepth is { } depth && (depth < ZkasDepthPolicy.MinimumCustom || depth > ZkasDepthPolicy.MaximumCustom))
-            validationContext.ModelState.AddModelError(nameof(ZkasPaymentMethodConfig.SettlementDepth),
-                $"The settlement depth must be between {ZkasDepthPolicy.MinimumCustom} and {ZkasDepthPolicy.MaximumCustom}");
-        if (!validationContext.ModelState.IsValid)
+        var result = ZkasConfigValidator.Validate(config, previous);
+        foreach (var (field, error) in result.Errors)
+            validationContext.ModelState.AddModelError(field, error);
+        if (!result.IsValid)
             return;
+        config = result.Config;
 
-        var endpointChanged = previous is null || previous.GatewayUrl != config.GatewayUrl || previous.ApiKey != config.ApiKey;
-        if (endpointChanged)
+        if (ZkasConfigValidator.EndpointChanged(config, previous))
         {
             var isAdmin = (await validationContext.AuthorizationService.AuthorizeAsync(validationContext.User, null,
                 new PolicyRequirement(Policies.CanModifyServerSettings))).Succeeded;

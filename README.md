@@ -96,10 +96,16 @@ Safety rules the plugin enforces:
   re-opens); a settled payment is never moved back.
 - Every address the gateway returns is checked before a customer sees it: shielded, the right
   network, a valid checksum, and issued for this invoice.
+- BTCPay never follows a redirect from the gateway and reads at most 16 MB from it.
+- Plain `http` is accepted only for a gateway on this machine or a private network; anything else
+  must be `https`, so the API key never crosses the internet unencrypted.
+- The checkout link is `zkas:<address>?amount=<due>&memo=Invoice%20<id>`: the memo travels encrypted
+  to you only, so your wallet shows which order each payment was for.
 
 ## Price
 
-ZKAS is priced from NonKYC: `ZKAS_BTC = nonkyc(ZKAS_USDT) / nonkyc(BTC_USDT)`, then BTC to your
+ZKAS is priced from NonKYC (rate source `zkasnonkyc`, named so it can never clash with a source
+BTCPay ships itself): `ZKAS_BTC = zkasnonkyc(ZKAS_USDT) / zkasnonkyc(BTC_USDT)`, then BTC to your
 store currency with your usual source. A book with no bid or ask, a crossed book, or one whose
 bid and ask are more than 20% apart gives no price, and BTCPay then does not offer ZKAS for a
 fiat-priced invoice. You can replace the rule in the store's rate settings.

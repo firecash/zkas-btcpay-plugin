@@ -9,17 +9,27 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace BTCPayServer.Plugins.Zkas.Payments;
 
-/// <summary>`zkas:…?amount=1.5` — the address already carries the scheme; the wallet reads a decimal ZKAS amount.</summary>
+/// <summary>
+/// `zkas:…?amount=1.5&amp;memo=Invoice%20…` — the address already carries the scheme; the wallet
+/// reads a decimal ZKAS amount and offers the memo, which travels encrypted to the merchant only.
+/// With the invoice id in it the merchant's wallet shows which order a payment was for, and the
+/// payer's payment proof names the order.
+/// </summary>
 public class ZkasPaymentLinkExtension(PaymentMethodId paymentMethodId) : IPaymentLinkExtension
 {
     public PaymentMethodId PaymentMethodId { get; } = paymentMethodId;
 
-    public string? GetPaymentLink(PaymentPrompt prompt, IUrlHelper? urlHelper)
+    public string? GetPaymentLink(PaymentPrompt prompt, IUrlHelper? urlHelper) =>
+        string.IsNullOrEmpty(prompt.Destination) ? null : Build(prompt.Destination, prompt.Calculate().Due, prompt.ParentEntity?.Id);
+
+    public static string Build(string destination, decimal due, string? invoiceId)
     {
-        if (string.IsNullOrEmpty(prompt.Destination))
-            return null;
-        var due = prompt.Calculate().Due;
-        return due > 0 ? $"{prompt.Destination}?amount={ZkasMoney.Format(due)}" : prompt.Destination;
+        var query = new List<string>();
+        if (due > 0)
+            query.Add($"amount={ZkasMoney.Format(due)}");
+        if (!string.IsNullOrEmpty(invoiceId))
+            query.Add($"memo={System.Uri.EscapeDataString($"Invoice {invoiceId}")}");
+        return query.Count == 0 ? destination : $"{destination}?{string.Join("&", query)}";
     }
 }
 

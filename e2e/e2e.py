@@ -271,7 +271,8 @@ def main():
     m = zkas_method(key, sid, inv["id"])
     dest = m and m.get("destination")
     check("S1 ZKAS address is a devnet shielded address", dest and dest.startswith("zkasdev:"), str(dest))
-    check("S1 payment link carries the decimal amount", m and m.get("paymentLink") == f"{dest}?amount=1.5", str(m and m.get("paymentLink")))
+    check("S1 payment link carries the decimal amount and the invoice memo",
+          m and m.get("paymentLink") == f"{dest}?amount=1.5&memo=Invoice%20{inv['id']}", str(m and m.get("paymentLink")))
     s, q = gw("POST", "/api/v1/invoices/query", gw_key, {"orderIds": [inv["id"]]})
     check("S1 gateway invoice carries the store depth", s == 200 and q["invoices"][0]["requiredBlueScore"] == 2000 and q["invoices"][0]["address"] == dest, str(q)[:200])
     t0 = time.time()

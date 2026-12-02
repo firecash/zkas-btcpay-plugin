@@ -37,7 +37,7 @@ public class ZkasPlugin : BaseBTCPayServerPlugin
             DefaultRateRules =
             [
                 "ZKAS_X = ZKAS_BTC * BTC_X",
-                "ZKAS_BTC = nonkyc(ZKAS_USDT) / nonkyc(BTC_USDT)",
+                "ZKAS_BTC = zkasnonkyc(ZKAS_USDT) / zkasnonkyc(BTC_USDT)",
             ],
             // A mainnet BTCPay must never show a test-network address, and the other way round.
             AllowedAddressPrefixes = mainnet
@@ -50,7 +50,15 @@ public class ZkasPlugin : BaseBTCPayServerPlugin
             .AddTransactionLinkProvider(pmi, new ZkasTransactionLinkProvider(mainnet ? "https://explorer.zkas.info/transactions/{0}" : ""));
         services.AddSingleton(network);
 
-        services.AddHttpClient(ZkasGatewayClientFactory.HttpClientName, client => client.Timeout = TimeSpan.FromSeconds(15));
+        services.AddHttpClient(ZkasGatewayClientFactory.HttpClientName, client =>
+            {
+                client.Timeout = TimeSpan.FromSeconds(15);
+                // A gateway answer is a few KB per invoice; anything near this is a fault.
+                client.MaxResponseContentBufferSize = 16 * 1024 * 1024;
+            })
+            // Never follow a redirect: the admin chose one address, and a redirect could point the
+            // server (and its API key) somewhere else.
+            .ConfigurePrimaryHttpMessageHandler(() => new System.Net.Http.SocketsHttpHandler { AllowAutoRedirect = false });
         services.AddSingleton<ZkasGatewayClientFactory>();
         services.AddSingleton(provider =>
             (IPaymentMethodHandler)ActivatorUtilities.CreateInstance(provider, typeof(ZkasPaymentMethodHandler), network));

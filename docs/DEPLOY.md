@@ -105,7 +105,9 @@ WantedBy=multi-user.target
 `PartOf` makes a walletd restart restart the gateway too (a gateway left stopped after a walletd
 restart is how a live shop once missed payments for days).
 
-Back up `/var/lib/zkas/gateway/state.json`: it maps every address to its invoice.
+Back up `/var/lib/zkas/gateway/state.json`: it maps every address to its invoice. If it is lost
+and the wallet has already been paid, the gateway refuses to start until you restore it, rather than
+re-issue old addresses.
 
 ## 5. Plugin
 

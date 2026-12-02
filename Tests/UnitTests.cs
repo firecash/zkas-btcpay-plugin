@@ -40,6 +40,22 @@ public class MoneyTests
     }
 }
 
+public class PaymentLinkTests
+{
+    const string Addr = "zkas:pymlrs05ey3wewv08nedheh39aj6w07fxvt2rs9dfg363gaekn4dhdmg0dhgy9saqvtf30cr8q9u2py";
+
+    [Fact]
+    public void Link_carries_decimal_amount_and_escaped_invoice_memo()
+    {
+        Assert.Equal($"{Addr}?amount=1.5&memo=Invoice%20AbC123", BTCPayServer.Plugins.Zkas.Payments.ZkasPaymentLinkExtension.Build(Addr, 1.5m, "AbC123"));
+        // Nothing due (a top-up): no amount, still the memo.
+        Assert.Equal($"{Addr}?memo=Invoice%20X", BTCPayServer.Plugins.Zkas.Payments.ZkasPaymentLinkExtension.Build(Addr, 0m, "X"));
+        Assert.Equal(Addr, BTCPayServer.Plugins.Zkas.Payments.ZkasPaymentLinkExtension.Build(Addr, 0m, null));
+        // A hostile id cannot add parameters.
+        Assert.Equal($"{Addr}?amount=1&memo=Invoice%20a%26amount%3D9", BTCPayServer.Plugins.Zkas.Payments.ZkasPaymentLinkExtension.Build(Addr, 1m, "a&amount=9"));
+    }
+}
+
 public class DepthPolicyTests
 {
     [Fact]
@@ -68,6 +84,58 @@ public class GatewayUrlTests
     public void Only_plain_http_urls_are_accepted(string url, bool ok)
     {
         Assert.Equal(ok, ZkasGatewayClientFactory.TryParseGatewayUrl(url, out _, out _));
+    }
+}
+
+public class ConfigValidatorTests
+{
+    static BTCPayServer.Plugins.Zkas.Payments.ZkasPaymentMethodConfig Cfg(string url, string key, long? depth = null) =>
+        new() { GatewayUrl = url, ApiKey = key, SettlementDepth = depth };
+
+    [Theory]
+    [InlineData("http://127.0.0.1:8510", true)]
+    [InlineData("http://localhost:8510", true)]
+    [InlineData("http://zkas-gateway:8510", true)]          // Docker service name
+    [InlineData("http://10.0.0.5:8510", true)]
+    [InlineData("http://172.17.0.1:8510", true)]            // Docker bridge
+    [InlineData("http://192.168.1.10:8510", true)]
+    [InlineData("http://[::1]:8510", true)]
+    [InlineData("http://[fd00::5]:8510", true)]
+    [InlineData("http://pay.example.com", false)]           // plaintext key over the internet
+    [InlineData("http://8.8.8.8:8510", false)]
+    [InlineData("http://172.32.0.1:8510", false)]           // just outside 172.16/12
+    [InlineData("https://pay.example.com", true)]
+    [InlineData("https://pay.example.com/base/", true)]
+    public void Plain_http_only_for_hosts_that_cannot_be_public(string url, bool ok)
+    {
+        Assert.Equal(ok, ZkasConfigValidator.TryNormaliseUrl(url, out _, out _));
+    }
+
+    [Fact]
+    public void A_blank_key_keeps_the_stored_one_only_for_the_same_gateway()
+    {
+        var stored = Cfg("http://127.0.0.1:8510", "secret");
+        // Same gateway written with a trailing slash and spaces: still the same gateway.
+        var same = ZkasConfigValidator.Validate(Cfg(" http://127.0.0.1:8510/ ", ""), stored);
+        Assert.True(same.IsValid);
+        Assert.Equal("secret", same.Config.ApiKey);
+        Assert.False(ZkasConfigValidator.EndpointChanged(same.Config, stored));
+        // Another gateway: the stored key is not carried over to it.
+        var moved = ZkasConfigValidator.Validate(Cfg("http://127.0.0.1:9999", ""), stored);
+        Assert.False(moved.IsValid);
+        Assert.Contains(moved.Errors, e => e.Field == "ApiKey");
+    }
+
+    [Fact]
+    public void Url_and_depth_are_normalised_or_refused()
+    {
+        var ok = ZkasConfigValidator.Validate(Cfg("https://pay.example.com/base/", "k", 60), null);
+        Assert.True(ok.IsValid);
+        Assert.Equal("https://pay.example.com/base", ok.Config.GatewayUrl);
+        Assert.True(ZkasConfigValidator.EndpointChanged(ok.Config, null));
+        Assert.False(ZkasConfigValidator.Validate(Cfg("https://pay.example.com", "k", 0), null).IsValid);
+        Assert.False(ZkasConfigValidator.Validate(Cfg("https://pay.example.com", "k", 100_001), null).IsValid);
+        Assert.False(ZkasConfigValidator.Validate(Cfg("ftp://x", "k"), null).IsValid);
     }
 }
 

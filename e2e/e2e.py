@@ -173,7 +173,9 @@ def start_btcpay():
     dll = f"{W}/Plugins/Zkas/bin/Debug/net10.0/BTCPayServer.Plugins.Zkas.dll"
     project = f"{W}/submodules/btcpayserver/BTCPayServer"
     cmd = (f"cd {project} && export DOTNET_ROOT={B}/dotnet PATH={B}/dotnet:$PATH DOTNET_CLI_TELEMETRY_OPTOUT=1 "
-           f"BTCPAY_DEBUG_PLUGINS={dll} && exec nice -n 19 dotnet bin/Debug/net10.0/BTCPayServer.dll --network=regtest --chains=zkas "
+           + f"BTCPAY_PLUGINDIR={E}/btcpaydata/Plugins "
+           + ("" if os.environ.get("E2E_PLUGIN_MODE") == "installed" else f"BTCPAY_DEBUG_PLUGINS={dll} ")
+           + f"&& exec nice -n 19 dotnet bin/Debug/net10.0/BTCPayServer.dll --network=regtest --chains=zkas "
            f"'--postgres=User ID=btcpay;Host=127.0.0.1;Port=55433;Database=btcpay' --bind=127.0.0.1 --port=8795 --datadir={E}/btcpaydata "
            f">> {E}/logs/btcpay.log 2>&1")
     subprocess.run(["tmux", "new-session", "-d", "-s", "bpe-btcpay", f"bash -c \"{cmd}\""])
@@ -224,8 +226,6 @@ def main():
 
     start_btcpay()
     check("BTCPay up", wait("btcpay health", lambda: bp("GET", "/api/v1/health")[0] == 200, 900, 10))
-    blog = open(f"{E}/logs/btcpay.log", errors="replace").read()
-    check("plugin loaded", "BTCPayServer.Plugins.Zkas" in blog, "")
 
     admin = ("admin@e2e.local", secret_file("admin.password", lambda: secrets.token_urlsafe(18)))
     bp("POST", "/api/v1/users", None, {"email": admin[0], "password": admin[1], "isAdministrator": True})
@@ -241,8 +241,10 @@ def main():
     # --- settings validation
     s, b = bp("PUT", f"/api/v1/stores/{sid}/payment-methods/{PMI}", key, {"enabled": True, "config": {"gatewayUrl": "ftp://127.0.0.1", "apiKey": gw_key}})
     check("non-http gateway URL refused", s == 422, str(b)[:200])
-    s, b = bp("PUT", f"/api/v1/stores/{sid}/payment-methods/{PMI}", key, {"enabled": True, "config": {"gatewayUrl": GATEWAY + "/", "apiKey": gw_key, "settlementDepth": 400}})
-    check("ZKAS enabled with gateway, depth 400", s == 200 and b.get("enabled") is True, str(b)[:300])
+    # That refusal text exists only in the plugin's ValidatePaymentMethodConfig: the plugin is loaded.
+    check("plugin loaded (its own validation answered)", "the gateway URL must be http or https" in str(b), "")
+    s, b = bp("PUT", f"/api/v1/stores/{sid}/payment-methods/{PMI}", key, {"enabled": True, "config": {"gatewayUrl": GATEWAY + "/", "apiKey": gw_key, "settlementDepth": 2000}})
+    check("ZKAS enabled with gateway, depth 2000", s == 200 and b.get("enabled") is True, str(b)[:300])
 
     # --- non-admin store owner may not point the server at another URL
     owner = (f"owner-{secrets.token_hex(3)}@e2e.local", secrets.token_urlsafe(18))
@@ -271,12 +273,12 @@ def main():
     check("S1 ZKAS address is a devnet shielded address", dest and dest.startswith("zkasdev:"), str(dest))
     check("S1 payment link carries the decimal amount", m and m.get("paymentLink") == f"{dest}?amount=1.5", str(m and m.get("paymentLink")))
     s, q = gw("POST", "/api/v1/invoices/query", gw_key, {"orderIds": [inv["id"]]})
-    check("S1 gateway invoice carries the store depth", s == 200 and q["invoices"][0]["requiredBlueScore"] == 400 and q["invoices"][0]["address"] == dest, str(q)[:200])
+    check("S1 gateway invoice carries the store depth", s == 200 and q["invoices"][0]["requiredBlueScore"] == 2000 and q["invoices"][0]["address"] == dest, str(q)[:200])
     t0 = time.time()
     check("S1 payment sent", send(dest, 150_000_000)[0])
     seen = wait("S1 payment seen", lambda: (lambda mm: mm and mm.get("payments") and mm["payments"][0])(zkas_method(key, sid, inv["id"])), 900, 5)
     check("S1 payment recorded in BTCPay", seen, f"{str(seen)[:200]} after {int(time.time() - t0)} s")
-    check("S1 first status is Processing (depth below 400)", seen and seen.get("status") == "Processing", str(seen and seen.get("status")))
+    check("S1 first status is Processing (depth below 2000)", seen and seen.get("status") == "Processing", str(seen and seen.get("status")))
     settled = wait("S1 settled", lambda: inv_state(key, sid, inv["id"])[0] == "Settled", 900, 10)
     check("S1 invoice Settled", settled, f"{inv_state(key, sid, inv['id'])} after {int(time.time() - t0)} s")
     mm = zkas_method(key, sid, inv["id"])

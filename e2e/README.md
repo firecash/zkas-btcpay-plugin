@@ -16,4 +16,4 @@ The paths are those of the build box it was written on. The devnet needs a `zkas
 with the devnet anchor depth: `DEFAULT_ANCHOR_DEPTH` is mainnet's 600, devnet/testnet/simnet
 consensus requires 6000, so a stock walletd cannot send on any test network.
 
-Last run: 41/41 passed (BTCPay Server 2.4.7, node/walletd 1.0.12, gateway 33b9f3f).
+Last run: 41/41 passed with the plugin installed from its packed `.btcpay` (no debug plugin path), BTCPay Server 2.4.7, node 1.0.12, test-only devnet walletd, gateway 33b9f3f.

@@ -40,6 +40,19 @@ public class MoneyTests
     }
 }
 
+public class PluginVersionTests
+{
+    /// <summary>The declared version must be the project's version: bump both or neither.</summary>
+    [Fact]
+    public void Declared_version_matches_the_assembly_version()
+    {
+        var plugin = new BTCPayServer.Plugins.Zkas.ZkasPlugin();
+        var assembly = typeof(BTCPayServer.Plugins.Zkas.ZkasPlugin).Assembly.GetName().Version!;
+        Assert.Equal(new Version(assembly.Major, assembly.Minor, assembly.Build), plugin.Version);
+        Assert.Equal(3, plugin.Version.ToString().Split('.').Length);
+    }
+}
+
 public class PaymentLinkTests
 {
     const string Addr = "zkas:pymlrs05ey3wewv08nedheh39aj6w07fxvt2rs9dfg363gaekn4dhdmg0dhgy9saqvtf30cr8q9u2py";

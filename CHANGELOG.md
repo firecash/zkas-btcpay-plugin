@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.1 — 3 Dec 2026
+
+- The plugin declares its version. Built from a git checkout it reported 0.1.0.0 (BTCPay cannot
+  parse an informational version carrying `+<commit>` and fell back to the assembly version).
+
 ## 0.1.0 — 3 Dec 2026
 
 First release. Accept shielded ZKAS in BTCPay Server 2.4.7+ through a self-hosted `zkas-gateway`

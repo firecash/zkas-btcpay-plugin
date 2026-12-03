@@ -8,7 +8,7 @@
   <PropertyGroup>
     <Product>ZKas</Product>
     <Description>Accept shielded ZKAS payments in BTCPay Server through a self-hosted ZKas payment gateway.</Description>
-    <Version>0.1.0</Version>
+    <Version>0.1.1</Version>
   </PropertyGroup>
 
   <!-- Same plugin build settings as BTCPay's own plugin template. -->

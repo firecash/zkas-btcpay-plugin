@@ -17,6 +17,11 @@ public class ZkasPlugin : BaseBTCPayServerPlugin
 {
     public const string CryptoCode = "ZKAS";
 
+    // Declared, not read from the assembly: built inside a git checkout the informational version
+    // carries "+<commit>", BTCPay cannot parse that and falls back to the four-part assembly
+    // version, so the same release would report 0.1.0 or 0.1.0.0 depending on where it was built.
+    public override Version Version => new(0, 1, 1);
+
     public override IBTCPayServerPlugin.PluginDependency[] Dependencies { get; } =
     [
         new() { Identifier = nameof(BTCPayServer), Condition = ">=2.4.7" }

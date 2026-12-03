@@ -120,9 +120,19 @@ fiat-priced invoice. You can replace the rule in the store's rate settings.
 ## Development
 
 ```
-git worktree add submodules/btcpayserver v2.4.7     # BTCPay source, or a submodule
+git clone --recurse-submodules https://zkas.info/code/btcpay.git zkas-btcpay-plugin
+cd zkas-btcpay-plugin
 dotnet test Tests/BTCPayServer.Plugins.Zkas.Tests.csproj
 ```
 
+BTCPay Server's source is a submodule pinned to the release the plugin is built against (v2.4.7).
 To run BTCPay with the plugin from source, build it in Debug and start BTCPay with
-`BTCPAY_DEBUG_PLUGINS=<path to BTCPayServer.Plugins.Zkas.dll>`.
+`BTCPAY_DEBUG_PLUGINS=<path to BTCPayServer.Plugins.Zkas.dll>`. To build the installable package:
+
+```
+dotnet build Plugins/Zkas/BTCPayServer.Plugins.Zkas.csproj -c Release
+dotnet run -c Release --project submodules/btcpayserver/BTCPayServer.PluginPacker -- \
+  Plugins/Zkas/bin/Release/net10.0 BTCPayServer.Plugins.Zkas dist
+```
+
+`e2e/` holds the end-to-end run used before each release (private devnet; see its README).

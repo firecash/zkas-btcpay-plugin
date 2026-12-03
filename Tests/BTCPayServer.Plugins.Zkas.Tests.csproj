@@ -16,4 +16,14 @@
   <ItemGroup>
     <ProjectReference Include="..\Plugins\Zkas\BTCPayServer.Plugins.Zkas.csproj" />
   </ItemGroup>
+
+  <!-- The same properties the plugin passes to BTCPay's projects. Without them the test build
+       reaches BTCPay's projects a second time with other global properties, and the two builds
+       of e.g. BTCPayServer.Client race on the same output files (seen as MSB4018 in
+       GenerateDepsFile). -->
+  <ItemDefinitionGroup>
+    <ProjectReference>
+      <Properties>StaticWebAssetsEnabled=false</Properties>
+    </ProjectReference>
+  </ItemDefinitionGroup>
 </Project>
